@@ -101,6 +101,13 @@ Google Maps APIキー を入れておく
 # 永代供養
 更新終了後、バックアップ作成の上、StaticPressプラグインをインストール・有効化し、静的ファイルに書き出します。
 
+## WordPressでの作業
+
+1. Contact Form 7 によるメールフォームの削除
+2. Googleアナリティクスのコード削除
+3. Jetpack で外部連携する機能の停止（Photon, 関連記事など）
+4. その他、静的コンテンツで不要なプラグインの停止
+
 ## DBとアップロードメディアの書き出し
 SSHでEC2インスタンスにログイン後、WordPressのあるディレクトリまで移動後、以下のコマンドでユーザーディレクトリに書き出し。
 ```
@@ -134,8 +141,31 @@ Success: Plugin 'staticpress' activated.
 2. ダッシュボード＞StaticPress　で再構築を実行
 3. 完了したらローカルにダウンロードするなどしてデッドリンクやソースに問題ないか確認
 
+ここまで終わったらスナップショットを取っておく
+
 ### S3へのアップロードとDNSの書き換え
-S3に jawsdays2017.jaws-ug.jp バケットを作成し、書き出したファイル一式をアップロードしパブリックDNSでアクセスし一通り確認。  
-問題なければDNSで jawsdays2017.jaws-ug.jp の CNAMEを S3のパブリックドメインに変更。  
-おおよその環境でS3を見るようになったらEC2インスタンスのスナップショットを作成後、インスタンスを停止してください。  
-ターミネートは時期をみてでOKです。
+1. Webサイトホスティング用のバケットの作成（設定内容はよしなに）　jawsdays2017.jaws-ug.jp
+2. S3へアップロードしパブリックDNSでアクセスし一通り確認。
+
+### AWS CloudFront
+https://qiita.com/jasbulilit/items/73d70a01a5d3b520450f
+1. CloudFrontのメニューから「Create Distribution」のボタンをクリック
+2. 配信方法で「Web」を選択
+3. Create Distribution
+3-1. 「Origin Settings」
+Origin Domain Name : SSL化したいS3バケットの バケット名ではなく 、Static website hosting のエンドポイント　例：jawsdays2018.jaws-ug.jp.s3-website-ap-northeast-1.amazonaws.com
+3-2. 「Default Cache Behavior Settings」
+Viewer Protocol Policy : Redirect HTTP to HTTPS を選択
+3-3. 「Distribution Setting」
+Alternate Domain Name : 使用するドメイン名　例：jawsdays2018.jaws-ug.jp
+SSL Certificate : Custom SSL Certificate で *.jaws-ug.jp の証明書を選ぶ
+Default Root Object : index.html
+
+あとはデフォルトでOKで「Create Distribution」をクリック
+4. 作ったDistributions のStatus がDeployedになるまで待つ
+
+### AWS Route53
+Route53 で 対象ドメインのCNAMEをCloudFrontのDomain Name にする
+
+### インスタンスの停止
+EC2ではなくCloudFront（S3）の方を見るようになったら、スナップショットがあるのを確認（なければ取る）した後にインスタンスの停止と削除
